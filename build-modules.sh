@@ -193,7 +193,19 @@ echo "==== 4) 编译 SWT6621S 三模块 ===="
 if [[ -n "$WIFI_SRC" ]]; then
     WD="$WORK/wifi"
     if [[ "$WIFI_SRC" == http* || "$WIFI_SRC" == git@* ]]; then
-        git clone --depth 1 "$WIFI_SRC" "$WD" >/dev/null 2>&1
+        # 上游基线钉死：retro98boy/swt6621s-archived 自 2026-10-27 14:19 起自己加了 compat 层
+        # （cfg80211 API 版本判断、pde_data、TDLS link ID 等），改动了 swk_cfg80211.c /
+        # skw_core.c / swtbt4l/*，本仓 patches/wifi-6.18-port.patch 的全部 hunk 因此打不上
+        # （run#83 实测 48 个 hunk、12 个文件全失败）。
+        # 钉在补丁制作时的上游基线，等价于 2026-10-19 验证过的形态；上游后续兼容性改动
+        # 不再自动进入产物，换基线必须重做补丁并实机验证。
+        WIFI_PIN="5c75f4329c3d4e8e03e81bda1b68d0d678dd81fe"
+        # 全量 clone（该仓仅约 1.5 MB / 29 个提交），不要用 --depth 1：浅克隆无法 checkout 旧提交
+        git clone -q "$WIFI_SRC" "$WD" || { echo "✗ clone 上游失败: $WIFI_SRC"; exit 1; }
+        git -C "$WD" checkout -q "$WIFI_PIN" || { echo "✗ 无法切到上游基线 $WIFI_PIN"; exit 1; }
+        GOT="$(git -C "$WD" rev-parse HEAD)"
+        [[ "$GOT" == "$WIFI_PIN" ]] || { echo "✗ 上游基线不符：期望 $WIFI_PIN 实得 $GOT"; exit 1; }
+        echo "  ✓ 上游基线钉死 ${WIFI_PIN:0:10}（$(git -C "$WD" log -1 --format=%ad --date=short)）"
     else
         cp -a "$WIFI_SRC" "$WD"
     fi
