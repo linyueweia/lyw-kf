@@ -108,7 +108,8 @@ jobs:
           ASSET="fnnas-official-arm64-image_rockchip.img.gz"
           if [[ "$TAG" == "latest" ]]; then
             # 自适应：取最新正式基镜像 release（排除 src-* 源档 / draft / prerelease）
-            TAG="$(curl -sf https://api.github.com/repos/$REPO/releases \
+            TAG="$(curl -sf -H "Authorization: Bearer ${{ github.token }}" \
+              https://api.github.com/repos/$REPO/releases \
               | jq -r '[.[] | select((.draft|not) and (.prerelease|not) and ((.tag_name|startswith("src-"))|not))][0].tag_name')"
             [[ -n "$TAG" && "$TAG" != "null" ]] || { echo "::error::拿不到 $REPO 的最新基镜像 tag"; exit 1; }
           fi
